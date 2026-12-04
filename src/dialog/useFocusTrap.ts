@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { focusableWithin } from "../internal/focusable.js";
 
 export interface UseFocusTrapOptions {
@@ -28,20 +28,36 @@ export interface UseFocusTrapOptions {
  *
  * Focus returns to the element that had it, and that element is captured
  * before the dialog renders. Reading it afterwards gives you the dialog.
+ *
+ * The callbacks are read through refs, so the effect depends only on `active`,
+ * `containerRef` and `lockScroll`. An inline `onEscape` is a new function on
+ * every render; listing it as a dependency would tear the trap down and set it
+ * up again on each parent render, moving focus out of whatever had it.
  */
 export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
   { active, onEscape, initialFocus, returnFocus, lockScroll = true }: UseFocusTrapOptions,
 ): void {
+  // Latest values, read when needed instead of re-arming the trap.
+  const onEscapeRef = useRef(onEscape);
+  onEscapeRef.current = onEscape;
+  const initialFocusRef = useRef(initialFocus);
+  initialFocusRef.current = initialFocus;
+  const returnFocusRef = useRef(returnFocus);
+  returnFocusRef.current = returnFocus;
+
   useEffect(() => {
     if (!active) return;
     const container = containerRef.current;
     if (!container) return;
 
     const doc = container.ownerDocument;
-    const previouslyFocused = (returnFocus?.current ?? doc.activeElement) as HTMLElement | null;
+    // Both are read once, on activation.
+    const previouslyFocused = (returnFocusRef.current?.current ??
+      doc.activeElement) as HTMLElement | null;
 
-    const first = initialFocus?.current ?? focusableWithin(container)[0] ?? container;
+    const first =
+      initialFocusRef.current?.current ?? focusableWithin(container)[0] ?? container;
     // A container with nothing focusable still has to receive focus, or the
     // next Tab lands behind the dialog.
     if (first === container && !container.hasAttribute("tabindex")) {
@@ -52,7 +68,7 @@ export function useFocusTrap(
     function onKeyDown(event: KeyboardEvent): void {
       if (event.key === "Escape") {
         event.preventDefault();
-        onEscape?.();
+        onEscapeRef.current?.();
         return;
       }
       if (event.key !== "Tab") return;
@@ -98,5 +114,5 @@ export function useFocusTrap(
       if (lockScroll) root.style.overflow = previousOverflow;
       previouslyFocused?.focus?.();
     };
-  }, [active, containerRef, initialFocus, lockScroll, onEscape, returnFocus]);
+  }, [active, containerRef, lockScroll]);
 }

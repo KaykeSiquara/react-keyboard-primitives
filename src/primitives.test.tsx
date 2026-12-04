@@ -378,6 +378,39 @@ describe("Dialog", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
   });
 
+  it("keeps focus and input when the parent re-renders with a new onClose", async () => {
+    function WithControlledInput() {
+      const [open, setOpen] = useState(false);
+      const [name, setName] = useState("");
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Rename</button>
+          {/* An inline onClose is a new function on every render. */}
+          <Dialog open={open} onClose={() => setOpen(false)} title="Rename batch">
+            <button>Save</button>
+            <input aria-label="Name" value={name} onChange={(event) => setName(event.target.value)} />
+          </Dialog>
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(<WithControlledInput />);
+    const opener = screen.getByRole("button", { name: "Rename" });
+    await user.click(opener);
+
+    const input = screen.getByRole("textbox", { name: "Name" });
+    await user.click(input);
+    await user.keyboard("abc");
+
+    expect(input).toHaveValue("abc");
+    expect(input).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
   it("closes on the backdrop only when asked to", async () => {
     function WithoutBackdropClose() {
       const [open, setOpen] = useState(true);

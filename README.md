@@ -131,6 +131,13 @@ through elements that no longer exist.
 The element to return focus to is captured **before the dialog renders**.
 Reading `document.activeElement` afterwards gives you the dialog.
 
+The callbacks don't need to be stable. `onClose={() => setOpen(false)}` is a
+new function on every render, so the trap keeps the latest one in a ref
+instead of listing it as a dependency, and `initialFocus` and `returnFocus` are
+read once, on open. Otherwise every parent render while the dialog is open,
+typing into a controlled input for one, would tear the trap down, send focus
+back to the opener and pull it into the dialog again.
+
 ### Why a portal
 
 An absolutely positioned dialog rendered in place is clipped by any ancestor
